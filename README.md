@@ -1,73 +1,68 @@
-# feh [![feh npm version](https://img.shields.io/npm/v/%40zhaoworks%2Ffeh)](https://www.npmjs.com/package/@zhaoworks/feh) [![last commit](https://img.shields.io/github/last-commit/zhaoworks/feh)](https://github.com/zhaoworks/feh/commits/main/)
+###### — @zhaoworks/feh
 
-> *feh* is a Fastify Error Responder, it's a plugin to facilitate and standardize error management in your Fastify application.
+Fastify reply helper for standardized status and error responses.
 
-## Usage
+#### Features
 
-### Installation
+- ✅ `reply.error(status, { message })`
+- ✅ `reply.status(status, payload)` for string or JSON payloads
+- ✅ Unified formatter with `kind` context (`error` or `status`)
 
-```sh
-bun add @zhaoworks/feh
+#### Installation
+
+```apache
+λ bun add @zhaoworks/feh
 ```
 
-<details>
-<summary>npm</summary>
-
-> ```sh
-> npm install @zhaoworks/feh
-> ```
-
-</details>
-
-<details>
-<summary>yarn</summary>
-
-> ```sh
-> yarn add @zhaoworks/feh
-> ```
-
-</details>
-
-<details>
-<summary>pnpm</summary>
-
-> ```sh
-> pnpm add @zhaoworks/feh
-> ```
-
-</details>
-
-### Example
-
-After adding [Fastify](https://fastify.dev/) and **feh** in your project, try this
+#### Usage
 
 ```ts
 import fastify from 'fastify';
 import feh from '@zhaoworks/feh';
 
-const server = fastify();
+const app = fastify();
 
-server.register(feh);
+app.register(feh, {
+  format: (input) => {
+    if (input.kind === 'error') {
+      return {
+        ok: false,
+        status: input.status,
+        message: input.error.message,
+      };
+    }
 
-server.get('/', (_, reply) => {
-  return reply.error(500, {
-    message: 'something went completely wrong >:(',
-  });
+    return {
+      ok: true,
+      status: input.status,
+      data: input.payload,
+    };
+  },
 });
 
-server
-  .listen({ port: 4000 })
-  .then(() => console.log('Listening on http://localhost:4000/'));
+app.get('/ok', (_, reply) => reply.status(200, { message: 'success' }));
+app.get('/accepted', (_, reply) => reply.status(202, 'accepted'));
+app.get('/error', (_, reply) => reply.error(500, { message: 'something went wrong' }));
 ```
 
-You can also add a custom format to your errors by registering a new error formatter.
+#### API
 
-```ts
-server.register(feh, {
-  format: (status, error) => ({ error: error.message, our_fault: status === 500 })
-});
+- `reply.error(status, { message })`
+- `reply.status(status, payload)`
 
-server.get('/', (_, reply) => {
-  return reply.error(500, { message: 'a cat must have bitten the wires' }); // -> { error: 'a cat must have bitten the wires', our_fault: true }
-});
-```
+`format(input)` receives:
+
+- `{ kind: 'error', status, error }`
+- `{ kind: 'status', status, payload }`
+
+Default behavior when `format` is not provided:
+
+- `reply.error(status, { message })` → `{ error: { message } }`
+- `reply.status(status, payload)` → returns `payload` as-is
+- `reply.status(204, payload)` → sends no body (`204 No Content`)
+
+Use `format(input)` for all custom response formatting.
+
+### License
+
+[MIT](/LICENSE)
